@@ -64,9 +64,21 @@ class UserService extends BaseService
         return $this->getById($id);
     }
 
-    public function delete(int $id): void
+    // A user changes their own name, email or password (PUT /auth/me). The role cannot be changed here.
+    public function updateProfile(int $id, array $data): array
+    {
+        unset($data['role']);
+        return $this->update($id, $data);
+    }
+
+    // $currentUser is the admin who sends the request. Admins cannot delete their own account,
+    // so the application is never left without an admin by mistake.
+    public function delete(int $id, array $currentUser): void
     {
         $this->getById($id); // 404 if the user does not exist
+        if ($id === $currentUser['id']) {
+            throw new ServiceException('You cannot delete your own account.', 400);
+        }
         $this->users->delete($id);
     }
 

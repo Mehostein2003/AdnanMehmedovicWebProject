@@ -16,6 +16,20 @@ abstract class BaseService
         return new ServiceException('Validation failed.', 400, $errors);
     }
 
+    protected function isAdmin(array $user): bool
+    {
+        return $user['role'] === 'admin';
+    }
+
+    // Ownership rule: a customer may only touch their own records ($row['user_id']).
+    // Admins may touch everything. Otherwise 403.
+    protected function assertOwnerOrAdmin(array $row, array $user): void
+    {
+        if (!$this->isAdmin($user) && (int) $row['user_id'] !== $user['id']) {
+            throw new ServiceException('You can only manage your own records.', 403);
+        }
+    }
+
     // Text with a length between $min and $max characters (trimmed).
     protected function text(array $data, string $field, int $min, int $max, array &$errors): ?string
     {

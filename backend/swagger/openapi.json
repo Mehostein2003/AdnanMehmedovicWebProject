@@ -3,7 +3,7 @@
   "info": {
     "title": "Redline Autos API",
     "version": "1.0.0",
-    "description": "REST API of the Redline Autos used-car dealership (Milestone 3). Authentication and role checks are added in Milestone 4, so all endpoints are open for now."
+    "description": "REST API of the Redline Autos used-car dealership (Milestone 4). Log in with POST /auth/login, then click \"Authorize\" and paste the token. Protected endpoints return 401 without a valid token and 403 when the role or owner check fails. Roles: admin (full CRUD on all entities) and customer (reads, own test drives and reviews, own profile)."
   },
   "servers": [
     {
@@ -12,6 +12,10 @@
     }
   ],
   "tags": [
+    {
+      "name": "Auth",
+      "description": "Register, log in, own profile"
+    },
     {
       "name": "Users"
     },
@@ -32,6 +36,160 @@
     }
   ],
   "paths": {
+    "/auth/register": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Register a customer account",
+        "operationId": "register",
+        "description": "Public. Creates a customer and returns a token (the user is logged in at once).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Registered and logged in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Log in",
+        "operationId": "login",
+        "description": "Public. Returns a JWT token. Wrong email or password gives 401 (logged to error.log).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Logged in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Get my profile",
+        "operationId": "getMe",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The logged-in user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Update my profile",
+        "operationId": "updateMe",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Profile updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/users": {
       "get": {
         "tags": [
@@ -53,17 +211,29 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Access: admin only."
       },
       "post": {
         "tags": [
           "Users"
         ],
         "summary": "Create a user",
-        "description": "The password is hashed with password_hash() and never returned. Email must be unique.",
+        "description": "The password is hashed with password_hash() and never returned. Email must be unique. Access: admin only.",
         "operationId": "createUser",
         "requestBody": {
           "required": true,
@@ -90,10 +260,21 @@
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/users/{id}": {
@@ -126,20 +307,32 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Access: admin only."
       },
       "put": {
         "tags": [
           "Users"
         ],
         "summary": "Update a user",
-        "description": "Send only the fields to change.",
+        "description": "Send only the fields to change. Access: admin only.",
         "operationId": "updateUser",
         "requestBody": {
           "required": true,
@@ -166,13 +359,24 @@
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       },
       "delete": {
         "tags": [
@@ -191,6 +395,12 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -198,7 +408,12 @@
             "$ref": "#/components/responses/ServerError"
           }
         },
-        "description": "Also deletes the user's test drives and reviews (database cascade)."
+        "description": "Also deletes the user's test drives and reviews (database cascade). Access: admin only. An admin cannot delete their own account (400).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/brands": {
@@ -225,14 +440,15 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "description": "Access: public."
       },
       "post": {
         "tags": [
           "Brands"
         ],
         "summary": "Create a brand",
-        "description": "Brand name must be unique.",
+        "description": "Brand name must be unique. Access: admin only.",
         "operationId": "createBrand",
         "requestBody": {
           "required": true,
@@ -259,10 +475,21 @@
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/brands/{id}": {
@@ -301,14 +528,15 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "description": "Access: public."
       },
       "put": {
         "tags": [
           "Brands"
         ],
         "summary": "Update a brand",
-        "description": "Send only the fields to change.",
+        "description": "Send only the fields to change. Access: admin only.",
         "operationId": "updateBrand",
         "requestBody": {
           "required": true,
@@ -335,13 +563,24 @@
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       },
       "delete": {
         "tags": [
@@ -363,6 +602,12 @@
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -370,7 +615,12 @@
             "$ref": "#/components/responses/ServerError"
           }
         },
-        "description": "A brand that still has vehicles cannot be deleted (400)."
+        "description": "A brand that still has vehicles cannot be deleted (400). Access: admin only.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/vehicles": {
@@ -397,14 +647,15 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "description": "Access: public."
       },
       "post": {
         "tags": [
           "Vehicles"
         ],
         "summary": "Create a vehicle",
-        "description": "The brand must exist. VIN must be unique.",
+        "description": "The brand must exist. VIN must be unique. Access: admin only.",
         "operationId": "createVehicle",
         "requestBody": {
           "required": true,
@@ -431,10 +682,21 @@
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/vehicles/{id}": {
@@ -473,14 +735,15 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "description": "Access: public."
       },
       "put": {
         "tags": [
           "Vehicles"
         ],
         "summary": "Update a vehicle",
-        "description": "Send only the fields to change.",
+        "description": "Send only the fields to change. Access: admin only.",
         "operationId": "updateVehicle",
         "requestBody": {
           "required": true,
@@ -507,13 +770,24 @@
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       },
       "delete": {
         "tags": [
@@ -532,6 +806,12 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -539,7 +819,12 @@
             "$ref": "#/components/responses/ServerError"
           }
         },
-        "description": "Also deletes the vehicle's test drives and reviews (database cascade)."
+        "description": "Also deletes the vehicle's test drives and reviews (database cascade). Access: admin only.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/test-drives": {
@@ -563,17 +848,26 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Access: logged-in users. Customers get only their own test drives, admins get all."
       },
       "post": {
         "tags": [
           "Test drives"
         ],
         "summary": "Create a test drive",
-        "description": "The vehicle must not be sold and must be free at that time. scheduled_at must be in the future.",
+        "description": "The vehicle must not be sold and must be free at that time. scheduled_at must be in the future. Access: logged-in users. Customers always book for themselves.",
         "operationId": "createTestDrive",
         "requestBody": {
           "required": true,
@@ -600,10 +894,18 @@
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/test-drives/{id}": {
@@ -636,20 +938,32 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Access: the owner of the record or an admin."
       },
       "put": {
         "tags": [
           "Test drives"
         ],
         "summary": "Update a test drive",
-        "description": "Only scheduled_at and status can be changed. Send only the fields to change.",
+        "description": "Only scheduled_at and status can be changed. Send only the fields to change. Access: the owner of the record or an admin. Customers can only cancel ({\"status\": \"cancelled\"}); admins can change date and status.",
         "operationId": "updateTestDrive",
         "requestBody": {
           "required": true,
@@ -676,13 +990,24 @@
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       },
       "delete": {
         "tags": [
@@ -701,13 +1026,25 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Access: admin only."
       }
     },
     "/reviews": {
@@ -734,14 +1071,15 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "description": "Access: public."
       },
       "post": {
         "tags": [
           "Reviews"
         ],
         "summary": "Create a review",
-        "description": "A user can review a vehicle only once.",
+        "description": "A user can review a vehicle only once. Access: logged-in users. Customers always write as themselves.",
         "operationId": "createReview",
         "requestBody": {
           "required": true,
@@ -768,10 +1106,18 @@
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/reviews/{id}": {
@@ -810,14 +1156,15 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "description": "Access: public."
       },
       "put": {
         "tags": [
           "Reviews"
         ],
         "summary": "Update a review",
-        "description": "Only rating and comment can be changed. Send only the fields to change.",
+        "description": "Only rating and comment can be changed. Send only the fields to change. Access: the owner of the record or an admin.",
         "operationId": "updateReview",
         "requestBody": {
           "required": true,
@@ -844,13 +1191,24 @@
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       },
       "delete": {
         "tags": [
@@ -869,13 +1227,25 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Access: the owner of the record or an admin."
       }
     },
     "/vehicles/{id}/specs": {
@@ -896,7 +1266,7 @@
           "External API"
         ],
         "summary": "Factory specs of a vehicle (decoded from its VIN)",
-        "description": "Calls the NHTSA vPIC VIN decoder (external API) for the VIN of this vehicle and returns the result. The request has a timeout. If the external API fails, the failure is written to backend/logs/error.log and a friendly 503 message is returned; the rest of the API keeps working.",
+        "description": "Calls the NHTSA vPIC VIN decoder (external API) for the VIN of this vehicle and returns the result. The request has a timeout. If the external API fails, the failure is written to backend/logs/error.log and a friendly 503 message is returned; the rest of the API keeps working. Access: logged-in users.",
         "operationId": "getVehicleSpecs",
         "responses": {
           "200": {
@@ -909,6 +1279,9 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "404": {
             "description": "Vehicle not found, or the external API has no specs for this VIN",
             "content": {
@@ -918,6 +1291,9 @@
                 }
               }
             }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           },
           "503": {
             "description": "External API unavailable",
@@ -931,11 +1307,13 @@
                 }
               }
             }
-          },
-          "500": {
-            "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     }
   },
@@ -1153,7 +1531,7 @@
           "price": {
             "type": "number",
             "minimum": 0,
-            "example": 18900.0
+            "example": 18900
           },
           "mileage": {
             "type": "integer",
@@ -1199,7 +1577,7 @@
           "price": {
             "type": "number",
             "minimum": 0,
-            "example": 18900.0
+            "example": 18900
           },
           "mileage": {
             "type": "integer",
@@ -1253,7 +1631,7 @@
           "price": {
             "type": "number",
             "minimum": 0,
-            "example": 18900.0
+            "example": 18900
           },
           "mileage": {
             "type": "integer",
@@ -1372,7 +1750,8 @@
           "user_id": {
             "type": "integer",
             "minimum": 1,
-            "example": 2
+            "example": 2,
+            "description": "Admins only (default: the admin). For customers the logged-in user is always used."
           },
           "vehicle_id": {
             "type": "integer",
@@ -1391,11 +1770,11 @@
               "approved",
               "cancelled"
             ],
-            "default": "pending"
+            "default": "pending",
+            "description": "Admins only. Customer bookings always start as pending."
           }
         },
         "required": [
-          "user_id",
           "vehicle_id",
           "scheduled_at"
         ]
@@ -1447,6 +1826,12 @@
           "created_at": {
             "type": "string",
             "example": "2026-10-30 12:00:00"
+          },
+          "user_name": {
+            "type": "string",
+            "readOnly": true,
+            "example": "Sam Customer",
+            "description": "Name of the author"
           }
         }
       },
@@ -1456,7 +1841,8 @@
           "user_id": {
             "type": "integer",
             "minimum": 1,
-            "example": 2
+            "example": 2,
+            "description": "Admins only (default: the admin). For customers the logged-in user is always used."
           },
           "vehicle_id": {
             "type": "integer",
@@ -1476,7 +1862,6 @@
           }
         },
         "required": [
-          "user_id",
           "vehicle_id",
           "rating"
         ]
@@ -1493,6 +1878,92 @@
             "type": "string",
             "maxLength": 1000,
             "nullable": true
+          }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "sam@example.com"
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "example": "rasmuslerdorf"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "description": "New accounts are always customers (a role field is ignored).",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 100,
+            "example": "Sam Customer"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 150,
+            "example": "new.customer@example.com"
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "minLength": 8,
+            "maxLength": 72
+          }
+        },
+        "required": [
+          "name",
+          "email",
+          "password"
+        ]
+      },
+      "AuthResponse": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "JWT, send it as \"Authorization: Bearer <token>\""
+          },
+          "expires_at": {
+            "type": "string",
+            "example": "2026-12-21 14:05:12"
+          },
+          "user": {
+            "$ref": "#/components/schemas/User"
+          }
+        }
+      },
+      "ProfileUpdate": {
+        "type": "object",
+        "description": "Send only the fields to change. The role cannot be changed here.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 100
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 150
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "minLength": 8,
+            "maxLength": 72
           }
         }
       }
@@ -1533,6 +2004,39 @@
             }
           }
         }
+      },
+      "Unauthorized": {
+        "description": "Missing, invalid or expired token",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "You need to log in to do this."
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "The user does not have the required role, or the record belongs to another user",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "You do not have permission to do this."
+            }
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
       }
     }
   }

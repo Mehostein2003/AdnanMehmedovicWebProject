@@ -6,6 +6,7 @@
         "php": ">=8.0",
         "ext-curl": "*",
         "ext-pdo": "*",
-        "flightphp/core": "^3.0"
+        "flightphp/core": "^3.0",
+        "firebase/php-jwt": "^7.3"
     }
 }

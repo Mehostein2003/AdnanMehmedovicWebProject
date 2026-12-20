@@ -1,7 +1,10 @@
 # Apache (XAMPP): send every request to index.php, except real files such as /swagger/.
 RewriteEngine On
 # Never serve the PHP source folders directly.
-RewriteRule ^(config|dao|services|routes|middleware|logs|vendor)(/|$) - [F,L]
+RewriteRule ^(config|dao|services|routes|middleware|utils|logs|vendor)(/|$) - [F,L]
+# Pass the "Authorization: Bearer <token>" header on to PHP (Apache may drop it otherwise).
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^ index.php [QSA,L]

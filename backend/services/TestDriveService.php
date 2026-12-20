@@ -22,6 +22,22 @@ class TestDriveService extends BaseService
         return array_map([$this, 'present'], $this->testDrives->getAll());
     }
 
+    // Admins see all test drives, customers only their own.
+    public function getAllFor(array $user): array
+    {
+        $rows = $this->isAdmin($user)
+            ? $this->testDrives->getAll()
+            : $this->testDrives->getByUserId($user['id']);
+        return array_map([$this, 'present'], $rows);
+    }
+
+    public function getByIdFor(int $id, array $user): array
+    {
+        $testDrive = $this->getById($id);
+        $this->assertOwnerOrAdmin($testDrive, $user);
+        return $testDrive;
+    }
+
     public function getById(int $id): array
     {
         $testDrive = $this->testDrives->getById($id);
@@ -40,8 +56,16 @@ class TestDriveService extends BaseService
         return $testDrive;
     }
 
-    public function create(array $data): array
+    // A customer always books for themselves and the booking starts as "pending".
+    // An admin can book for any user (user_id, default: the admin) with any status.
+    public function create(array $data, array $user): array
     {
+        if ($this->isAdmin($user)) {
+            $data['user_id'] = $data['user_id'] ?? $user['id'];
+        } else {
+            $data['user_id'] = $user['id'];
+            unset($data['status']);
+        }
         $clean = $this->validate($data, true);
 
         $errors = [];
@@ -65,9 +89,18 @@ class TestDriveService extends BaseService
     }
 
     // Only scheduled_at and status can be changed. The user and the vehicle stay the same.
-    public function update(int $id, array $data): array
+    // Admins can change both. A customer can only cancel their own test drive.
+    public function update(int $id, array $data, array $user): array
     {
         $existing = $this->getById($id); // 404 if the test drive does not exist
+        $this->assertOwnerOrAdmin($existing, $user);
+
+        if (!$this->isAdmin($user)) {
+            $onlyCancel = array_keys($data) === ['status'] && $data['status'] === 'cancelled';
+            if (!$onlyCancel) {
+                throw new ServiceException('Customers can only cancel their own test drives.', 403);
+            }
+        }
 
         $clean = $this->validate($data, false);
         if (empty($clean)) {
