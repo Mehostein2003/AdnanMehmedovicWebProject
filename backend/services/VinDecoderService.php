@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/ServiceException.php';
+require_once __DIR__ . '/../utils/Logger.php';
 
 // External API: NHTSA vPIC VIN decoder (free, no API key needed).
 // Returns the factory specs of a vehicle for its VIN.
@@ -7,7 +8,7 @@ require_once __DIR__ . '/ServiceException.php';
 // Failure handling (Detailed requirements, External API):
 //  - a timeout is set on the request,
 //  - HTTP errors and unexpected responses are treated as failures,
-//  - every failure is written to backend/logs/error.log,
+//  - every call is written to backend/logs/info.log, every failure to backend/logs/error.log,
 //  - the caller gets a friendly 503 message and the rest of the API keeps working.
 class VinDecoderService
 {
@@ -37,6 +38,7 @@ class VinDecoderService
     {
         $url = $this->baseUrl . rawurlencode($vin) . '?format=json';
 
+        $start = microtime(true);
         $curl = curl_init($url);
         curl_setopt_array($curl, [
             CURLOPT_RETURNTRANSFER => true,
@@ -47,6 +49,8 @@ class VinDecoderService
         $body = curl_exec($curl);
         $curlError = curl_error($curl);
         $status = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+        $ms = round((microtime(true) - $start) * 1000);
+        Logger::info("external API NHTSA vPIC vin=$vin status=$status {$ms}ms");
 
         if ($body === false) {
             $this->fail('request failed (' . $curlError . ')');
@@ -117,14 +121,8 @@ class VinDecoderService
         throw new ServiceException('Vehicle specs are temporarily unavailable. Please try again later.', 503);
     }
 
-    // Minimal error log line for this service. Milestone 4 adds the shared logging.
     private function logError(string $reason): void
     {
-        $dir = __DIR__ . '/../logs';
-        if (!is_dir($dir)) {
-            @mkdir($dir, 0775, true);
-        }
-        $line = sprintf("[%s] ERROR external API NHTSA vPIC failed: %s\n", date('Y-m-d H:i:s'), $reason);
-        @file_put_contents($dir . '/error.log', $line, FILE_APPEND | LOCK_EX);
+        Logger::error('external API NHTSA vPIC failed: ' . $reason);
     }
 }

@@ -41,8 +41,10 @@ class ReviewService extends BaseService
         return $review;
     }
 
-    public function create(array $data): array
+    // A customer always writes the review as themselves. An admin can set user_id (default: the admin).
+    public function create(array $data, array $user): array
     {
+        $data['user_id'] = $this->isAdmin($user) ? ($data['user_id'] ?? $user['id']) : $user['id'];
         $clean = $this->validate($data, true);
 
         $errors = [];
@@ -68,9 +70,11 @@ class ReviewService extends BaseService
     }
 
     // Only rating and comment can be changed. The author and the vehicle stay the same.
-    public function update(int $id, array $data): array
+    // Customers change only their own reviews; admins change any review.
+    public function update(int $id, array $data, array $user): array
     {
-        $this->getById($id); // 404 if the review does not exist
+        $review = $this->getById($id); // 404 if the review does not exist
+        $this->assertOwnerOrAdmin($review, $user);
 
         $clean = $this->validate($data, false);
         if (empty($clean)) {
@@ -81,9 +85,11 @@ class ReviewService extends BaseService
         return $this->getById($id);
     }
 
-    public function delete(int $id): void
+    // Customers delete only their own reviews; admins delete any review.
+    public function delete(int $id, array $user): void
     {
-        $this->getById($id); // 404 if the review does not exist
+        $review = $this->getById($id); // 404 if the review does not exist
+        $this->assertOwnerOrAdmin($review, $user);
         $this->reviews->delete($id);
     }
 

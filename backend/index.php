@@ -1,7 +1,8 @@
 <?php
 // Entry point of the REST API (FlightPHP).
 // Local run:  cd backend && composer install && php -S localhost:8080 index.php
-ini_set('display_errors', '1');
+// Errors are never printed to the client. The ErrorMiddleware logs them to logs/error.log.
+ini_set('display_errors', '0');
 error_reporting(E_ALL);
 
 date_default_timezone_set('Europe/Sarajevo');
@@ -15,14 +16,21 @@ if (PHP_SAPI === 'cli-server') {
 }
 
 require_once __DIR__ . '/vendor/autoload.php';
+require_once __DIR__ . '/utils/Logger.php';
 require_once __DIR__ . '/services/ServiceException.php';
+require_once __DIR__ . '/services/AuthService.php';
 require_once __DIR__ . '/services/UserService.php';
 require_once __DIR__ . '/services/BrandService.php';
 require_once __DIR__ . '/services/VehicleService.php';
 require_once __DIR__ . '/services/TestDriveService.php';
 require_once __DIR__ . '/services/ReviewService.php';
+require_once __DIR__ . '/middleware/AuthMiddleware.php';
+require_once __DIR__ . '/middleware/RoleMiddleware.php';
+require_once __DIR__ . '/middleware/RequestLogMiddleware.php';
+require_once __DIR__ . '/middleware/ErrorMiddleware.php';
 
 // Services are created the first time a route asks for them (Flight::userService() ...).
+Flight::register('authService', 'AuthService');
 Flight::register('userService', 'UserService');
 Flight::register('brandService', 'BrandService');
 Flight::register('vehicleService', 'VehicleService');
@@ -40,25 +48,25 @@ function jsonBody(): array
     return $data;
 }
 
-// Errors: a ServiceException carries its own HTTP status and message (400, 404, 503).
-// Any other error (for example a database error) becomes a generic 500 without
-// stack trace, SQL or file paths. Milestone 4 adds error logging in middleware.
-Flight::map('error', function (Throwable $error) {
-    if ($error instanceof ServiceException) {
-        $response = ['error' => $error->getMessage()];
-        if (!empty($error->getDetails())) {
-            $response['details'] = $error->getDetails();
-        }
-        Flight::json($response, $error->getCode());
-        return;
-    }
-    Flight::json(['error' => 'Internal server error.'], 500);
-});
+// The logged-in user that AuthMiddleware stored: ['id', 'name', 'email', 'role'].
+function currentUser(): array
+{
+    return Flight::get('user');
+}
+
+// Global middleware, registered once for all routes:
+// error handling (every uncaught exception) and request logging (every response).
+Flight::map('error', [ErrorMiddleware::class, 'handle']);
+Flight::onEvent('flight.response.sent', [RequestLogMiddleware::class, 'log']);
 
 Flight::map('notFound', function () {
     Flight::json(['error' => 'Route not found.'], 404);
 });
 
+// Route middleware (added per route in the route files):
+//   new AuthMiddleware()           -> must be logged in (401 otherwise)
+//   new RoleMiddleware('admin')    -> must have this role (403 otherwise)
+require_once __DIR__ . '/routes/AuthRoutes.php';
 require_once __DIR__ . '/routes/UserRoutes.php';
 require_once __DIR__ . '/routes/BrandRoutes.php';
 require_once __DIR__ . '/routes/VehicleRoutes.php';
